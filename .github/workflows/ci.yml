@@ -1,0 +1,41 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    # macos-26 (arm64) queue-cancelled runs with zero steps on 2026-12-01
+    # (same signature as Ema Phase 0 / MotionLab); Intel pool is the fallback.
+    # No .metal files in this repo, so no Metal Toolchain download step.
+    runs-on: macos-26-intel
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        scheme: [Mine1, Mine2, Mine3, Mine4, Mine5]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: List simulators
+        run: xcrun simctl list devices available | head -40
+
+      - name: Build and test ${{ matrix.scheme }}
+        run: |
+          xcodebuild test \
+            -project MineShowcase.xcodeproj \
+            -scheme ${{ matrix.scheme }} \
+            -configuration Debug \
+            -destination 'platform=iOS Simulator,name=iPhone 17,OS=latest' \
+            -derivedDataPath "$RUNNER_TEMP/mineshowcase-dd" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO
